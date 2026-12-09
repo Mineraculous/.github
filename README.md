@@ -14,7 +14,7 @@ This repository serves as the central infrastructure and tooling hub for the [Mi
 │   │   ├── build.yml               # Reusable compilation, datagen check, and artifact build
 │   │   ├── publish.yml             # Modrinth, CurseForge, and GitHub release automation
 │   │   ├── readme-sync.yml         # Syncs README documentation to mod listing
-│   │   ├── sync-common-files.yml   # Automated sync of .gitattributes, .gitignore, settings.gradle
+│   │   ├── sync-common-files.yml   # Automated sync of common template files to child repositories
 │   │   └── update-mod-dependencies.yml # Centralized mod dependency PR automation
 │   └── renovate.json               # Renovate configuration for this repository
 ├── codeformat/                     # Central code formatting rules
@@ -26,6 +26,8 @@ This repository serves as the central infrastructure and tooling hub for the [Mi
 ├── scripts/                        # Automation & CI tooling
 │   └── update_mod_dependencies.py  # Python updater querying Modrinth, Maven, and GitHub Releases
 ├── templates/                      # Canonical templates synced to child repositories
+│   ├── gradle/wrapper/
+│   │   └── gradle-wrapper.properties # Standard Gradle wrapper distribution configuration
 │   ├── .gitattributes             # Standard git line endings and binary file rules
 │   ├── .gitignore                 # Standard IDE and Gradle ignore rules
 │   └── settings.gradle             # Standard settings script with Foojay toolchain resolver
@@ -52,5 +54,5 @@ A single source of truth for Gradle configuration used by Mineraculous core, exp
 
 ### 3. Automated File Synchronization ([`sync-common-files.yml`](.github/workflows/sync-common-files.yml))
 Maintains zero drift across organization repositories:
-* Standard static templates (`templates/.gitattributes`, `templates/.gitignore`, and `templates/settings.gradle`) are maintained as the undisputed baseline in `templates/`.
+* Standard static templates (`templates/.gitattributes`, `templates/.gitignore`, `templates/settings.gradle`, and `templates/gradle/wrapper/gradle-wrapper.properties`) are maintained as the undisputed baseline in `templates/`.
 * Automated daily midnight UTC schedule (and triggers on pushes to `templates/**`) copies all template files recursively into child repositories and opens pull requests if files ever diverge.
