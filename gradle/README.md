@@ -17,7 +17,7 @@ apply from: 'https://raw.githubusercontent.com/Mineraculous/.github/main/gradle/
 | Feature | Description |
 |---|---|
 | **Java Toolchain** | Automatically configures Gradle's Java toolchain using `java_version`, pinned to the **Microsoft OpenJDK** vendor (the same vendor used by Mojang). Auto-provisions via Foojay. |
-| **Gradle Wrapper** | Enforces the unified Gradle wrapper version (`9.8.2` binary distribution). |
+| **Gradle Wrapper** | Enforces the unified Gradle wrapper binary distribution (synced across repositories via `templates/gradle/wrapper/gradle-wrapper.properties`). |
 | **Standard Repositories** | Pre-configures scoped Maven repositories: Modrinth, NeoForge, JEI, GeckoLib, SmartBrainLib, Curios, Modonomicon, Player Animation Library, Voice Chat, TommyLib, and Mineraculous. |
 | **NeoForge MDG Runs** | Generates pre-configured run configurations: `Client`, `Client 2` (`client_alt`), `Client 3` (`client_alt_alt`), `Auth Client`, `Server`, and `Data Generation` (`data`). |
 | **Metadata Processing** | `registerModMetadata()` automatically scans all `*_version` properties in `gradle.properties` and generates corresponding `*_version_range` tokens for `neoforge.mods.toml`. |

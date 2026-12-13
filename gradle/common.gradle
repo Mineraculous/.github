@@ -4,8 +4,12 @@
 // ==============================================================================
 
 import java.io.FileFilter
+import java.net.HttpURLConnection
+import java.net.URI
 import java.util.regex.Matcher
 import java.util.regex.Pattern
+import org.gradle.api.services.BuildService
+import org.gradle.api.services.BuildServiceParameters
 
 def isInternalProject = project.group.toString().startsWith("dev.thomasglasser")
 
@@ -14,7 +18,7 @@ def isInternalProject = project.group.toString().startsWith("dev.thomasglasser")
 // ------------------------------------------------------------------------------
 tasks.named('wrapper', Wrapper).configure {
 	distributionType = Wrapper.DistributionType.BIN
-	gradleVersion = '9.8.2'
+	gradleVersion = '9.9.3'
 }
 
 base {
@@ -517,12 +521,6 @@ plugins.withId('dev.lukebemish.immaculate') {
 			files.from rootProject.fileTree("src", {
 				include "**/*.java"
 			})
-			noTabs()
-			google {
-				fixImports()
-			}
-			toggleOff = 'spotless:off'
-			toggleOn = 'spotless:on'
 
 			def configFile = rootProject.file('codeformat/formatter-config.xml')
 			if (!configFile.exists()) {
@@ -538,84 +536,94 @@ plugins.withId('dev.lukebemish.immaculate') {
 					}
 				}
 			}
-			if (configFile.exists()) {
-				eclipse {
-					version '3.37.0'
-					config = configFile
-				}
-			}
 
-			custom 'canonicalizeNullable', { String fileContents ->
-				fileContents = fileContents.replace('javax.annotation.Nullable', 'org.jetbrains.annotations.Nullable')
-				fileContents = fileContents.replace('jakarta.annotation.Nullable', 'org.jetbrains.annotations.Nullable')
-				fileContents = fileContents.replace('edu.umd.cs.findbugs.annotations.Nullable', 'org.jetbrains.annotations.Nullable')
-				fileContents = fileContents.replace('org.checkerframework.checker.nullness.qual.Nullable', 'org.jetbrains.annotations.Nullable')
-				fileContents = fileContents.replace('android.annotation.Nullable', 'org.jetbrains.annotations.Nullable')
-				fileContents = fileContents.replace('com.google.errorprone.annotations.Nullable', 'org.jetbrains.annotations.Nullable')
-				return fileContents
-			}
+			toggle {
+				off = 'spotless:off'
+				on = 'spotless:on'
 
-			custom 'noWildcardImports', { String fileContents ->
-				if (Pattern.compile('(?m)^\\s*import\\s+(?:static\\s+)?[^;\\r\\n]+\\*;').matcher(fileContents).find()) {
-					throw new GradleException('No wildcard imports are allowed! Explicitly import each class.')
-				}
-			}
-
-			custom 'noStaticImports', { String fileContents ->
-				if (Pattern.compile('(?m)^\\s*import\\s+static\\s+').matcher(fileContents).find()) {
-					throw new GradleException('Static imports are disallowed. Use class qualification (e.g. Collections.emptyList()).')
-				}
-			}
-
-			custom 'noNotNull', { String fileContents ->
-				if (fileContents.contains('@NotNull') || fileContents.contains('@Nonnull')) {
-					throw new GradleException('@NotNull and @Nonnull are disallowed. Parameters and return types are non-null by default via package-info.java.')
-				}
-			}
-
-			custom 'noVar', { String fileContents ->
-				if (Pattern.compile('(?m)^\\s*(?:final\\s+)?var\\s+[a-zA-Z_$][a-zA-Z0-9_$]*\\s*=').matcher(fileContents).find()) {
-					throw new GradleException("Do not use the 'var' keyword. Explicitly define variable types.")
-				}
-			}
-
-			custom 'singleLineParameters', { String fileContents ->
-				Pattern recordPattern = Pattern.compile('(?s)(\\brecord\\s+[A-Za-z0-9_$]+(?:<[^>{}]+>)?\\s*\\()((?:[^()]|\\([^()]*\\))*?)(\\)\\s*(?:implements\\s+[^{]+)?\\{)')
-				fileContents = recordPattern.matcher(fileContents).replaceAll { Matcher m ->
-					String params = m.group(2).replaceAll('\\s*\\r?\\n\\s*', ' ').trim()
-					return Matcher.quoteReplacement(m.group(1) + params + m.group(3))
+				noTabs()
+				google {
+					fixImports()
 				}
 
-				Pattern methodPattern = Pattern.compile('(?s)(^[ \\t]*(?:(?:/\\*\\*(?:[^*]|\\*(?!/))*\\*/|(?:///[^\\r\\n]*\\r?\\n[ \\t]*)+)\\r?\\n[ \\t]*)?(?:@[A-Za-z0-9_.]+(?:\\((?:[^()]|\\([^()]*\\))*\\))?[ \\t]*(?:\\r?\\n[ \\t]*)?)*(?:(?:public|protected|private|static|final|abstract|synchronized|native|default)\\s+)+(?!class\\b|interface\\b|enum\\b|record\\b|@interface\\b)(?:<[^>{}]+>\\s+)?(?:(?:@[A-Za-z0-9_.]+(?:\\((?:[^()]|\\([^()]*\\))*\\))?\\s+)|[A-Za-z0-9_.<>\\[\\], \\t]+?\\s+)*(?:[A-Za-z0-9_$]+\\s*\\())((?:[^()]|\\([^()]*\\))*?)(\\)\\s*(?:throws\\s+[^{;]+)?(?:\\{|;))', Pattern.MULTILINE)
-				fileContents = methodPattern.matcher(fileContents).replaceAll { Matcher m ->
-					String params = m.group(2).replaceAll('\\s*\\r?\\n\\s*', ' ').trim()
-					return Matcher.quoteReplacement(m.group(1) + params + m.group(3))
+				if (configFile.exists()) {
+					eclipse {
+						config = configFile
+					}
 				}
 
-				return fileContents
-			}
+				custom 'canonicalizeNullable', { String fileContents ->
+					fileContents = fileContents.replace('javax.annotation.Nullable', 'org.jetbrains.annotations.Nullable')
+					fileContents = fileContents.replace('jakarta.annotation.Nullable', 'org.jetbrains.annotations.Nullable')
+					fileContents = fileContents.replace('edu.umd.cs.findbugs.annotations.Nullable', 'org.jetbrains.annotations.Nullable')
+					fileContents = fileContents.replace('org.checkerframework.checker.nullness.qual.Nullable', 'org.jetbrains.annotations.Nullable')
+					fileContents = fileContents.replace('android.annotation.Nullable', 'org.jetbrains.annotations.Nullable')
+					fileContents = fileContents.replace('com.google.errorprone.annotations.Nullable', 'org.jetbrains.annotations.Nullable')
+					return fileContents
+				}
 
-			custom 'noBlankLinesAfterClassDeclarations', { String fileContents ->
-				Pattern pattern = Pattern.compile('(?s)(\\b(?:class|interface|enum|record|@interface)\\b[^{;]*?\\{(?:[ \\t]*//[^\\r\\n]*)?)[ \\t]*\\r?\\n(?:[ \\t]*\\r?\\n)+')
-				return pattern.matcher(fileContents).replaceAll('$1\n')
-			}
+				custom 'noWildcardImports', { String fileContents ->
+					if (Pattern.compile('(?m)^\\s*import\\s+(?:static\\s+)?[^;\\r\\n]+\\*;').matcher(fileContents).find()) {
+						throw new GradleException('No wildcard imports are allowed! Explicitly import each class.')
+					}
+				}
 
-			custom 'blankLinesBeforeMethods', { String fileContents ->
-				Pattern pattern = Pattern.compile('(?m)^([ \\t]*(?:[^\\r\\n;]+;|\\})(?:[ \\t]*//[^\\r\\n]*)?)\\r?\\n([ \\t]*(?:(?:/\\*\\*(?:[^*]|\\*(?!/))*\\*/|(?:///[^\\r\\n]*\\r?\\n[ \\t]*)+)\\r?\\n[ \\t]*)?(?:@[A-Za-z0-9_.]+(?:\\((?:[^()]|\\([^()]*\\))*\\))?[ \\t]*(?:\\r?\\n[ \\t]*)?)*(?:(?:public|protected|private|static|final|abstract|synchronized|native|default)\\s+)+(?!class\\b|interface\\b|enum\\b|record\\b|@interface\\b)(?:<[^>{}]+>\\s+)?(?:(?:@[A-Za-z0-9_.]+(?:\\((?:[^()]|\\([^()]*\\))*\\))?\\s+)|[A-Za-z0-9_.<>\\[\\], \\t]+?\\s+)*(?:[A-Za-z0-9_]+\\s*\\(|[A-Za-z0-9_]+\\s*\\{))')
-				return pattern.matcher(fileContents).replaceAll('$1\n\n$2')
-			}
+				custom 'noStaticImports', { String fileContents ->
+					if (Pattern.compile('(?m)^\\s*import\\s+static\\s+').matcher(fileContents).find()) {
+						throw new GradleException('Static imports are disallowed. Use class qualification (e.g. Collections.emptyList()).')
+					}
+				}
 
-			custom 'blankLinesBeforeMemberTypes', { String fileContents ->
-				Pattern pattern = Pattern.compile('(?m)^([ \\t]*(?:[^\\r\\n;]+;|\\})(?:[ \\t]*//[^\\r\\n]*)?)\\r?\\n([ ]{4}(?:(?:/\\*\\*(?:[^*]|\\*(?!/))*\\*/|(?:///[^\\r\\n]*\\r?\\n[ \\t]*)+)\\r?\\n[ ]{4})?(?:@[A-Za-z0-9_.]+(?:\\((?:[^()]|\\([^()]*\\))*\\))?\\s+)*(?:(?:public|protected|private|static|final|abstract|sealed|non-sealed)\\s+)*(?:class|interface|enum|record|@interface)\\s+[A-Za-z0-9_]+|[ ]{8,}(?:(?:/\\*\\*(?:[^*]|\\*(?!/))*\\*/|(?:///[^\\r\\n]*\\r?\\n[ \\t]*)+)\\r?\\n[ ]{8,})?(?:@[A-Za-z0-9_.]+(?:\\((?:[^()]|\\([^()]*\\))*\\))?\\s+)*(?:(?:public|protected|private|static|final|abstract|sealed|non-sealed)\\s+)*(?:public|protected|private)\\s+(?:(?:public|protected|private|static|final|abstract|sealed|non-sealed)\\s+)*(?:class|interface|enum|record|@interface)\\s+[A-Za-z0-9_]+)')
-				return pattern.matcher(fileContents).replaceAll('$1\n\n$2')
-			}
+				custom 'noNotNull', { String fileContents ->
+					if (fileContents.contains('@NotNull') || fileContents.contains('@Nonnull')) {
+						throw new GradleException('@NotNull and @Nonnull are disallowed. Parameters and return types are non-null by default via package-info.java.')
+					}
+				}
 
-			custom 'trimTrailingWhitespace', { String fileContents ->
-				return fileContents.replaceAll('(?m)[ \t]+$', '')
-			}
+				custom 'noVar', { String fileContents ->
+					if (Pattern.compile('(?m)^\\s*(?:final\\s+)?var\\s+[a-zA-Z_$][a-zA-Z0-9_$]*\\s*=').matcher(fileContents).find()) {
+						throw new GradleException("Do not use the 'var' keyword. Explicitly define variable types.")
+					}
+				}
 
-			custom 'endWithNewline', { String fileContents ->
-				return fileContents.stripTrailing() + '\n'
+				custom 'singleLineParameters', { String fileContents ->
+					Pattern recordPattern = Pattern.compile('(?s)(\\brecord\\s+[A-Za-z0-9_$]+(?:<[^>{}]+>)?\\s*\\()((?:[^()]|\\([^()]*\\))*?)(\\)\\s*(?:implements\\s+[^{]+)?\\{)')
+					fileContents = recordPattern.matcher(fileContents).replaceAll { Matcher m ->
+						String params = m.group(2).replaceAll('\\s*\\r?\\n\\s*', ' ').trim()
+						return Matcher.quoteReplacement(m.group(1) + params + m.group(3))
+					}
+
+					Pattern methodPattern = Pattern.compile('(?s)(^[ \\t]*(?:(?:/\\*\\*(?:[^*]|\\*(?!/))*\\*/|(?:///[^\\r\\n]*\\r?\\n[ \\t]*)+)\\r?\\n[ \\t]*)?(?:@[A-Za-z0-9_.]+(?:\\((?:[^()]|\\([^()]*\\))*\\))?[ \\t]*(?:\\r?\\n[ \\t]*)?)*(?:(?:public|protected|private|static|final|abstract|synchronized|native|default)\\s+)+(?!class\\b|interface\\b|enum\\b|record\\b|@interface\\b)(?:<[^>{}]+>\\s+)?(?:(?:@[A-Za-z0-9_.]+(?:\\((?:[^()]|\\([^()]*\\))*\\))?\\s+)|[A-Za-z0-9_.<>\\[\\], \\t]+?\\s+)*(?:[A-Za-z0-9_$]+\\s*\\())((?:[^()]|\\([^()]*\\))*?)(\\)\\s*(?:throws\\s+[^{;]+)?(?:\\{|;))', Pattern.MULTILINE)
+					fileContents = methodPattern.matcher(fileContents).replaceAll { Matcher m ->
+						String params = m.group(2).replaceAll('\\s*\\r?\\n\\s*', ' ').trim()
+						return Matcher.quoteReplacement(m.group(1) + params + m.group(3))
+					}
+
+					return fileContents
+				}
+
+				custom 'noBlankLinesAfterClassDeclarations', { String fileContents ->
+					Pattern pattern = Pattern.compile('(?s)(\\b(?:class|interface|enum|record|@interface)\\b[^{;]*?\\{(?:[ \\t]*//[^\\r\\n]*)?)[ \\t]*\\r?\\n(?:[ \\t]*\\r?\\n)+')
+					return pattern.matcher(fileContents).replaceAll('$1\n')
+				}
+
+				custom 'blankLinesBeforeMethods', { String fileContents ->
+					Pattern pattern = Pattern.compile('(?m)^([ \\t]*(?:[^\\r\\n;]+;|\\})(?:[ \\t]*//[^\\r\\n]*)?)\\r?\\n([ \\t]*(?:(?:/\\*\\*(?:[^*]|\\*(?!/))*\\*/|(?:///[^\\r\\n]*\\r?\\n[ \\t]*)+)\\r?\\n[ \\t]*)?(?:@[A-Za-z0-9_.]+(?:\\((?:[^()]|\\([^()]*\\))*\\))?[ \\t]*(?:\\r?\\n[ \\t]*)?)*(?:(?:public|protected|private|static|final|abstract|synchronized|native|default)\\s+)+(?!class\\b|interface\\b|enum\\b|record\\b|@interface\\b)(?:<[^>{}]+>\\s+)?(?:(?:@[A-Za-z0-9_.]+(?:\\((?:[^()]|\\([^()]*\\))*\\))?\\s+)|[A-Za-z0-9_.<>\\[\\], \\t]+?\\s+)*(?:[A-Za-z0-9_]+\\s*\\(|[A-Za-z0-9_]+\\s*\\{))')
+					return pattern.matcher(fileContents).replaceAll('$1\n\n$2')
+				}
+
+				custom 'blankLinesBeforeMemberTypes', { String fileContents ->
+					Pattern pattern = Pattern.compile('(?m)^([ \\t]*(?:[^\\r\\n;]+;|\\})(?:[ \\t]*//[^\\r\\n]*)?)\\r?\\n([ ]{4}(?:(?:/\\*\\*(?:[^*]|\\*(?!/))*\\*/|(?:///[^\\r\\n]*\\r?\\n[ \\t]*)+)\\r?\\n[ ]{4})?(?:@[A-Za-z0-9_.]+(?:\\((?:[^()]|\\([^()]*\\))*\\))?\\s+)*(?:(?:public|protected|private|static|final|abstract|sealed|non-sealed)\\s+)*(?:class|interface|enum|record|@interface)\\s+[A-Za-z0-9_]+|[ ]{8,}(?:(?:/\\*\\*(?:[^*]|\\*(?!/))*\\*/|(?:///[^\\r\\n]*\\r?\\n[ \\t]*)+)\\r?\\n[ ]{8,})?(?:@[A-Za-z0-9_.]+(?:\\((?:[^()]|\\([^()]*\\))*\\))?\\s+)*(?:(?:public|protected|private|static|final|abstract|sealed|non-sealed)\\s+)*(?:public|protected|private)\\s+(?:(?:public|protected|private|static|final|abstract|sealed|non-sealed)\\s+)*(?:class|interface|enum|record|@interface)\\s+[A-Za-z0-9_]+)')
+					return pattern.matcher(fileContents).replaceAll('$1\n\n$2')
+				}
+
+				custom 'trimTrailingWhitespace', { String fileContents ->
+					return fileContents.replaceAll('(?m)[ \t]+$', '')
+				}
+
+				custom 'endWithNewline', { String fileContents ->
+					return fileContents.stripTrailing() + '\n'
+				}
 			}
 		}
 
@@ -934,5 +942,75 @@ publishing {
 				}
 			}
 		}
+	}
+}
+
+// ------------------------------------------------------------------------------
+// HTTP Connection Stabilization & Publishing Pre-Flight Checks
+// ------------------------------------------------------------------------------
+System.setProperty("http.keepAlive", "false")
+System.setProperty("org.gradle.internal.http.connectionTimeout", "120000")
+System.setProperty("org.gradle.internal.http.socketTimeout", "120000")
+
+// Automatically enable --continue for publish tasks so network hiccups on weak connections
+// don't abort the whole run.
+if (gradle.startParameter.taskNames.any { it.toLowerCase().contains('publish') }) {
+	gradle.startParameter.continueOnFailure = true
+}
+
+// Ensure artifact uploads happen sequentially (one at a time) rather than saturating weak Wi-Fi
+// with multiple simultaneous large file uploads.
+abstract class PublishMutex implements BuildService<BuildServiceParameters.None> {}
+def publishMutex = gradle.sharedServices.registerIfAbsent("publishMutex", PublishMutex) {
+	maxParallelUsages = 1
+}
+
+tasks.withType(PublishToMavenRepository).configureEach { task ->
+	usesService(publishMutex)
+	onlyIf {
+		if (project.hasProperty('forcePublish') && project.property('forcePublish') == 'true') {
+			return true
+		}
+		if (!(task.repository instanceof MavenArtifactRepository)) {
+			return true
+		}
+		def repo = (MavenArtifactRepository) task.repository
+		if (repo.url.scheme != 'http' && repo.url.scheme != 'https') {
+			return true
+		}
+		def pub = task.publication
+		if (!(pub instanceof MavenPublication)) {
+			return true
+		}
+
+		def groupPath = pub.groupId.replace('.', '/')
+		def artifactName = "${pub.artifactId}-${pub.version}.jar"
+		def artifactUrl = "${repo.url.toString().replaceAll('/+$', '')}/${groupPath}/${pub.artifactId}/${pub.version}/${artifactName}"
+
+		try {
+			def conn = (HttpURLConnection) new URI(artifactUrl).toURL().openConnection()
+			conn.requestMethod = 'HEAD'
+			conn.connectTimeout = 8000
+			conn.readTimeout = 8000
+			conn.instanceFollowRedirects = true
+
+			def user = repo.credentials.username
+			def pass = repo.credentials.password
+			if (user && pass) {
+				def auth = "${user}:${pass}".bytes.encodeBase64().toString()
+				conn.setRequestProperty('Authorization', "Basic ${auth}")
+			}
+
+			int code = conn.responseCode
+			conn.disconnect()
+
+			if (code == 200) {
+				logger.lifecycle("Artifact ${pub.groupId}:${pub.artifactId}:${pub.version} already exists in ${repo.name}. Skipping ${task.name}.")
+				return false
+			}
+		} catch (Exception e) {
+			logger.warn("Could not check if artifact exists for ${task.name}: ${e.message}")
+		}
+		return true
 	}
 }
