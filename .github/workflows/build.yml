@@ -18,6 +18,11 @@ on:
         required: false
         type: boolean
         default: true
+      run-gametests:
+        description: "Whether to run NeoForge GameTests if src/gametest exists"
+        required: false
+        type: boolean
+        default: true
     secrets:
       MINERACULOUS_USERNAME:
         required: false
@@ -79,6 +84,23 @@ jobs:
         env:
           MINERACULOUS_USERNAME: ${{ secrets.MINERACULOUS_USERNAME }}
           MINERACULOUS_PASSWORD: ${{ secrets.MINERACULOUS_PASSWORD }}
+
+      - name: Run NeoForge GameTests
+        if: ${{ inputs.run-gametests && hashFiles('src/gametest/**') != '' }}
+        run: ./gradlew runGameTestServer --no-daemon --console=plain
+        env:
+          MINERACULOUS_USERNAME: ${{ secrets.MINERACULOUS_USERNAME }}
+          MINERACULOUS_PASSWORD: ${{ secrets.MINERACULOUS_PASSWORD }}
+
+      - name: Upload Test & GameTest Reports
+        if: always() && (hashFiles('src/test/**') != '' || hashFiles('src/gametest/**') != '')
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.artifact-name }}-test-reports
+          if-no-files-found: ignore
+          path: |
+            build/reports/tests/
+            runs/gameTestServer/logs/
 
       - name: Upload Jars
         if: ${{ inputs.upload-artifact }}

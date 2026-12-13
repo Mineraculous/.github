@@ -155,6 +155,21 @@ repositories {
 // ------------------------------------------------------------------------------
 sourceSets.main.resources { srcDir 'src/generated/resources' }
 
+if (file('src/gametest').exists()) {
+	sourceSets {
+		gametest {
+			compileClasspath += sourceSets.main.output
+			runtimeClasspath += sourceSets.main.output
+		}
+	}
+
+	configurations {
+		gametestImplementation.extendsFrom implementation
+		gametestCompileOnly.extendsFrom compileOnly
+		gametestRuntimeOnly.extendsFrom runtimeOnly
+	}
+}
+
 // ------------------------------------------------------------------------------
 // Version Range Calculations for NeoForge & Dependencies
 // ------------------------------------------------------------------------------
@@ -249,19 +264,67 @@ neoForge {
 			gameDirectory = project.layout.projectDirectory.dir('runs/data')
 			programArguments.addAll '--mod', project.mod_id, '--all', '--output', file('src/generated/resources/').getAbsolutePath(), '--existing', file('src/main/resources/').getAbsolutePath()
 		}
+		if (file('src/gametest').exists()) {
+			gameTestServer {
+				type = "gameTestServer"
+				ideName = "GameTest Server"
+				gameDirectory = project.layout.projectDirectory.dir('runs/gameTestServer')
+				systemProperty 'neoforge.enabledGameTestNamespaces', "${mod_id},${mod_id}_gametests"
+				loadedMods = [mods."${mod_id}", mods."${mod_id}_gametests"]
+			}
+		}
 	}
 
 	mods {
 		"${mod_id}" {
 			sourceSet sourceSets.main
 		}
+		if (file('src/gametest').exists()) {
+			"${mod_id}_gametests" {
+				sourceSet sourceSets.gametest
+			}
+		}
+	}
+
+	if (file('src/gametest').exists()) {
+		addModdingDependenciesTo(sourceSets.gametest)
+	}
+
+	if (file('src/test').exists()) {
+		unitTest {
+			enable()
+			testedMod = mods."${mod_id}"
+		}
+	}
+}
+
+if (file('src/test').exists()) {
+	test {
+		useJUnitPlatform()
+	}
+}
+
+dependencies {
+	if (project.findProperty('junit_version')) {
+		testImplementation "org.junit.jupiter:junit-jupiter:${junit_version}"
+		testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+	}
+	if (project.findProperty('testframework_version')) {
+		testImplementation "net.neoforged:testframework:${testframework_version}"
+		localRuntime "net.neoforged:testframework:${testframework_version}"
+		if (file('src/gametest').exists()) {
+			gametestImplementation "net.neoforged:testframework:${testframework_version}"
+		}
+	}
+	if (project.findProperty('spark_version')) {
+		localRuntime "maven.modrinth:spark:${spark_version}-neoforge"
 	}
 }
 
 // ------------------------------------------------------------------------------
 // Mod Metadata Expansion & Task Registration
 // ------------------------------------------------------------------------------
-def NON_MOD_VERSION_PREFIXES = ['java_', 'parchment_', 'mdg_', 'foojay_', 'immaculate_', 'major_fml_'] as Set
+def NON_MOD_VERSION_PREFIXES = ['java_', 'parchment_', 'mdg_', 'foojay_', 'immaculate_', 'major_fml_', 'junit_', 'testframework_', 'spark_'] as Set
 
 ext.registerModMetadata = { Map extraProps = [:] ->
 	def replaceProperties = [
@@ -323,6 +386,23 @@ ext.registerModMetadata = { Map extraProps = [:] ->
 
 	sourceSets.main.resources.srcDir generateModMetadata
 	tasks.processResources.dependsOn generateModMetadata
+	neoForge.ideSyncTask generateModMetadata
+
+	if (file('src/gametest/templates').exists()) {
+		def generateGametestModMetadata = tasks.register("generateGametestModMetadata", ProcessResources) {
+			inputs.properties stringifiedProperties
+			expand stringifiedProperties
+			from "src/gametest/templates"
+			into "build/generated/sources/gametestModMetadata"
+		}
+
+		sourceSets.gametest.resources.srcDir generateGametestModMetadata
+		tasks.named('processGametestResources').configure {
+			dependsOn generateGametestModMetadata
+		}
+		neoForge.ideSyncTask generateGametestModMetadata
+	}
+
 	return generateModMetadata
 }
 
@@ -584,6 +664,44 @@ idea {
 		downloadSources = true
 		downloadJavadoc = true
 	}
+}
+
+if (file('src/test').exists()) {
+	def generateIdeaTestRunConfig = tasks.register('generateIdeaTestRunConfig') {
+		def ideaDir = layout.projectDirectory.dir('.idea').asFile
+		def runConfigsDir = layout.projectDirectory.dir('.idea/runConfigurations').asFile
+		doLast {
+			if (ideaDir.exists()) {
+				runConfigsDir.mkdirs()
+				new File(runConfigsDir, 'Unit_Tests.xml').text = '''<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Unit Tests" type="GradleRunConfiguration" factoryName="Gradle">
+    <ExternalSystemSettings>
+      <option name="executionName" />
+      <option name="externalProjectPath" value="$PROJECT_DIR$" />
+      <option name="externalSystemIdString" value="GRADLE" />
+      <option name="scriptParameters" value="" />
+      <option name="taskDescriptions">
+        <list />
+      </option>
+      <option name="taskNames">
+        <list>
+          <option value="test" />
+        </list>
+      </option>
+      <option name="vmOptions" />
+    </ExternalSystemSettings>
+    <ExternalSystemDebugServerProcess>true</ExternalSystemDebugServerProcess>
+    <ExternalSystemReattachDebugProcess>true</ExternalSystemReattachDebugProcess>
+    <DebugAllEnabled>false</DebugAllEnabled>
+    <RunAsTest>true</RunAsTest>
+    <method v="2" />
+  </configuration>
+</component>
+'''
+			}
+		}
+	}
+	neoForge.ideSyncTask generateIdeaTestRunConfig
 }
 
 // ------------------------------------------------------------------------------
