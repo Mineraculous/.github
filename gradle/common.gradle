@@ -230,6 +230,28 @@ neoForge {
 		mappingsVersion = parchment_version
 	}
 
+	if (file('src/gametest').exists()) {
+		addModdingDependenciesTo(sourceSets.gametest)
+	}
+
+	mods {
+		"${mod_id}" {
+			sourceSet sourceSets.main
+		}
+		if (file('src/gametest').exists()) {
+			"${mod_id}_gametests" {
+				sourceSet sourceSets.gametest
+			}
+		}
+	}
+
+	if (file('src/test').exists()) {
+		unitTest {
+			enable()
+			testedMod = mods."${mod_id}"
+		}
+	}
+
 	runs {
 		configureEach {
 			systemProperties.put('terminal.ansi', 'true')
@@ -276,28 +298,6 @@ neoForge {
 				systemProperty 'neoforge.enabledGameTestNamespaces', "${mod_id},${mod_id}_gametests"
 				loadedMods = [mods."${mod_id}", mods."${mod_id}_gametests"]
 			}
-		}
-	}
-
-	mods {
-		"${mod_id}" {
-			sourceSet sourceSets.main
-		}
-		if (file('src/gametest').exists()) {
-			"${mod_id}_gametests" {
-				sourceSet sourceSets.gametest
-			}
-		}
-	}
-
-	if (file('src/gametest').exists()) {
-		addModdingDependenciesTo(sourceSets.gametest)
-	}
-
-	if (file('src/test').exists()) {
-		unitTest {
-			enable()
-			testedMod = mods."${mod_id}"
 		}
 	}
 }
