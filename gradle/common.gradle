@@ -308,7 +308,7 @@ if (file('src/test').exists()) {
 	}
 }
 
-def defaultJunitVersion = '5.11.4'
+def defaultJunitVersion = '6.1.3'
 def defaultSparkVersions = [
 	'1.21.1': '1.10.124-neoforge',
 ]
