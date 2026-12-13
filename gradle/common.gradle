@@ -308,20 +308,26 @@ if (file('src/test').exists()) {
 	}
 }
 
+def defaultJunitVersion = '5.11.4'
+def defaultSparkVersions = [
+	'1.21.1': '1.10.124-neoforge',
+]
+
 dependencies {
-	if (project.findProperty('junit_version')) {
-		testImplementation "org.junit.jupiter:junit-jupiter:${junit_version}"
-		testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+	def resolvedJunitVersion = project.findProperty('junit_version') ?: defaultJunitVersion
+	def resolvedTestframeworkVersion = project.findProperty('testframework_version') ?: neoforge_version
+	def overrideSparkVersion = project.findProperty('spark_version')?.toString()
+	def resolvedSparkVersion = overrideSparkVersion ? (overrideSparkVersion.endsWith('-neoforge') ? overrideSparkVersion : "${overrideSparkVersion}-neoforge") : defaultSparkVersions[minecraft_version.toString()]
+
+	testImplementation "org.junit.jupiter:junit-jupiter:${resolvedJunitVersion}"
+	testImplementation "net.neoforged:testframework:${resolvedTestframeworkVersion}"
+	testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+	localRuntime "net.neoforged:testframework:${resolvedTestframeworkVersion}"
+	if (resolvedSparkVersion) {
+		localRuntime "maven.modrinth:spark:${resolvedSparkVersion}"
 	}
-	if (project.findProperty('testframework_version')) {
-		testImplementation "net.neoforged:testframework:${testframework_version}"
-		localRuntime "net.neoforged:testframework:${testframework_version}"
-		if (file('src/gametest').exists()) {
-			gametestImplementation "net.neoforged:testframework:${testframework_version}"
-		}
-	}
-	if (project.findProperty('spark_version')) {
-		localRuntime "maven.modrinth:spark:${spark_version}-neoforge"
+	if (file('src/gametest').exists()) {
+		gametestImplementation "net.neoforged:testframework:${resolvedTestframeworkVersion}"
 	}
 }
 

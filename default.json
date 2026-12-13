@@ -7,30 +7,6 @@
   "gradle-wrapper": {
     "enabled": false
   },
-  "customManagers": [
-    {
-      "customType": "regex",
-      "managerFilePatterns": [
-        "/(^|/)gradle\\.properties$/"
-      ],
-      "matchStrings": [
-        "\\bjunit_version\\s*=\\s*(?<currentValue>[^\\s]+)"
-      ],
-      "depNameTemplate": "org.junit.jupiter:junit-jupiter",
-      "datasourceTemplate": "maven"
-    },
-    {
-      "customType": "regex",
-      "managerFilePatterns": [
-        "/(^|/)gradle\\.properties$/"
-      ],
-      "matchStrings": [
-        "\\btestframework_version\\s*=\\s*(?<currentValue>[^\\s]+)"
-      ],
-      "depNameTemplate": "net.neoforged:testframework",
-      "datasourceTemplate": "maven"
-    }
-  ],
   "packageRules": [
     {
       "description": "Disable Gradle manager dependency updates by default; Minecraft mods are tracked via mod_dependencies.json and custom updater",
@@ -61,15 +37,6 @@
       ]
     },
     {
-      "description": "Constrain TestFramework updates strictly to current Minecraft version (A.B) with semantic versioning for subsequent sections",
-      "matchPackageNames": [
-        "/^net\\.neoforged:testframework/"
-      ],
-      "versioning": "regex:^(?<compatibility>\\d+\\.\\d+)\\.(?<major>\\d+)(?:\\.(?<minor>\\d+))?(?:\\.(?<patch>\\d+))?(?:-(?<prerelease>.*))?$",
-      "groupName": "NeoForge",
-      "enabled": true
-    },
-    {
       "description": "Combine all Gradle toolchain plugins into a single PR",
       "matchPackageNames": [
         "/^net\\.neoforged(\\.moddev|:moddev)/",
@@ -78,14 +45,6 @@
         "gradle"
       ],
       "groupName": "Gradle Toolchain",
-      "enabled": true
-    },
-    {
-      "description": "JUnit test framework",
-      "matchPackageNames": [
-        "/^org\\.junit/"
-      ],
-      "groupName": "JUnit",
       "enabled": true
     }
   ]

@@ -18,6 +18,17 @@
     {
       "customType": "regex",
       "managerFilePatterns": [
+        "/(^|/)gradle/common\\.gradle$/"
+      ],
+      "matchStrings": [
+        "\\bdefaultJunitVersion\\s*=\\s*['\"](?<currentValue>[^'\"]+)['\"]"
+      ],
+      "depNameTemplate": "org.junit.jupiter:junit-jupiter",
+      "datasourceTemplate": "maven"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
         "/(^|/)templates/gradle/wrapper/gradle-wrapper\\.properties$/"
       ],
       "matchStrings": [
@@ -35,6 +46,14 @@
       ],
       "groupName": "GitHub Actions",
       "automerge": false
+    },
+    {
+      "description": "Group JUnit updates",
+      "matchPackageNames": [
+        "/^org\\.junit/"
+      ],
+      "groupName": "JUnit",
+      "enabled": true
     }
   ]
 }
