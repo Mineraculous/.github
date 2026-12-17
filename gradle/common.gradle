@@ -481,35 +481,39 @@ tasks.named('compileJava') {
 // ------------------------------------------------------------------------------
 // Automated package-info.java Generation (NonnullByDefault)
 // ------------------------------------------------------------------------------
-if (file('src/main/java').exists()) {
+def packageInfoSourceSets = ['main', 'gametest'].findAll { file("src/${it}/java").exists() }
+if (!packageInfoSourceSets.isEmpty()) {
+	Map<String, File> packageInfoOutDirs = packageInfoSourceSets.collectEntries { [(it): layout.buildDirectory.dir("generated/sources/packageInfo/${it}/java").get().asFile] }
 	def generatePackageInfos = tasks.register('generatePackageInfos') {
-		File srcDir = file('src/main/java')
-		File outDir = layout.buildDirectory.dir("generated/sources/packageInfo/main/java").get().asFile
-		inputs.dir(srcDir)
-		outputs.dir(outDir)
+		Map<File, File> outDirsBySrcDir = packageInfoOutDirs.collectEntries { name, outDir -> [(file("src/${name}/java")): outDir] }
+		inputs.files(outDirsBySrcDir.keySet())
+		outputs.dirs(outDirsBySrcDir.values())
 		doLast {
-			srcDir.eachFileRecurse { file ->
-				if (file.isDirectory()) {
-					def javaFiles = file.listFiles({ f -> f.name.endsWith('.java') } as FileFilter)
-					if (javaFiles != null && javaFiles.length > 0) {
-						String relPath = srcDir.toPath().relativize(file.toPath()).toString().replace('\\', '/')
-						String pkgName = relPath.replace('/', '.')
-						File pkgInfo = new File(outDir, relPath + '/package-info.java')
-						pkgInfo.parentFile.mkdirs()
-						pkgInfo.text = """@ParametersAreNonnullByDefault
+			outDirsBySrcDir.each { srcDir, outDir ->
+				srcDir.eachFileRecurse { file ->
+					if (file.isDirectory()) {
+						def javaFiles = file.listFiles({ f -> f.name.endsWith('.java') } as FileFilter)
+						if (javaFiles != null && javaFiles.length > 0) {
+							String relPath = srcDir.toPath().relativize(file.toPath()).toString().replace('\\', '/')
+							String pkgName = relPath.replace('/', '.')
+							File pkgInfo = new File(outDir, relPath + '/package-info.java')
+							pkgInfo.parentFile.mkdirs()
+							pkgInfo.text = """@ParametersAreNonnullByDefault
 @MethodsReturnNonnullByDefault
 package ${pkgName};
 
 import javax.annotation.ParametersAreNonnullByDefault;
 import net.minecraft.MethodsReturnNonnullByDefault;
 """
+						}
 					}
 				}
 			}
 		}
 	}
 
-	sourceSets.main.java.srcDir generatePackageInfos
+	// Each source set only takes its own directory, as the task's outputs are all of them
+	packageInfoOutDirs.each { name, outDir -> sourceSets[name].java.srcDir files(outDir).builtBy(generatePackageInfos) }
 }
 
 // ------------------------------------------------------------------------------
@@ -566,6 +570,12 @@ plugins.withId('dev.lukebemish.immaculate') {
 					fileContents = fileContents.replace('android.annotation.Nullable', 'org.jetbrains.annotations.Nullable')
 					fileContents = fileContents.replace('com.google.errorprone.annotations.Nullable', 'org.jetbrains.annotations.Nullable')
 					return fileContents
+				}
+
+				// Eclipse can only put every annotation before a declaration on its own line, so @Nullable is joined back on after the modifiers and type parameters
+				custom 'nullableOnSameLine', { String fileContents ->
+					Pattern pattern = Pattern.compile('(?m)^([ \\t]*)@Nullable[ \\t]*\\r?\\n[ \\t]*((?:@(?!Nullable\\b)[A-Za-z0-9_.]+(?:\\([^()\\r\\n]*\\))?[ \\t]*\\r?\\n[ \\t]*)*)((?:(?:public|protected|private|static|final|abstract|synchronized|native|default|transient|volatile)[ \\t]+)*+)((?:<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>[ \\t]+(?![A-Za-z_][A-Za-z0-9_]*\\.))?)(?=[A-Za-z_<])')
+					return pattern.matcher(fileContents).replaceAll('$1$2$3$4@Nullable ')
 				}
 
 				custom 'noWildcardImports', { String fileContents ->
